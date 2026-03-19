@@ -12,12 +12,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, windows-11-arm, macos-26-intel]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Setup
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
             3.1.x
@@ -38,16 +38,16 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Publish IT.Id
-        uses: pairbit/publish-nuget@v2.6.1
+        uses: pairbit/publish-nuget@v2.6.2
         with:
             PROJECT_FILE_PATH: IT.Id/IT.Id.csproj
             NUGET_KEY: ${{secrets.NUGET}}
             TAG_COMMIT: true
             
       - name: Publish IT.Id.MessagePack
-        uses: pairbit/publish-nuget@v2.6.1
+        uses: pairbit/publish-nuget@v2.6.2
         with:
             PROJECT_FILE_PATH: IT.Id.MessagePack/IT.Id.MessagePack.csproj
             NUGET_KEY: ${{secrets.NUGET}}
