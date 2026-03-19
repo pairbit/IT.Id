@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="IT.Id.MessagePack/IT.Id.MessagePack.csproj" />
+  <Project Path="IT.Id.Tests/IT.Id.Tests.csproj" />
+  <Project Path="IT.Id/IT.Id.csproj" />
+</Solution>
