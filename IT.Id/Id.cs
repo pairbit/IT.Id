@@ -319,16 +319,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool Equals(Id id)
-    {
-        ref byte l = ref Unsafe.AsRef(in _timestamp0);
-        ref byte r = ref Unsafe.AsRef(in id._timestamp0);
-
-        uint diffHigh = Unsafe.ReadUnaligned<uint>(ref l) ^ Unsafe.ReadUnaligned<uint>(ref r);
-        ulong diffLow = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref l, 4)) ^ Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, 4));
-
-        return (diffHigh | diffLow) == 0;
-    }
+    public bool Equals(Id id) => EqualsCore(in this, in id);
 
     public override bool Equals(object? obj) => obj is Id id && EqualsCore(in this, in id);
 
@@ -560,9 +551,11 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     public static Boolean operator <(Id left, Id right) => left.CompareTo(right) < 0;
 
     public static Boolean operator <=(Id left, Id right) => left.CompareTo(right) <= 0;
-
+    
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Boolean operator ==(Id left, Id right) => EqualsCore(in left, in right);
-
+    
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Boolean operator !=(Id left, Id right) => !EqualsCore(in left, in right);
 
     public static Boolean operator >=(Id left, Id right) => left.CompareTo(right) >= 0;
@@ -642,10 +635,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool EqualsCore(in Id left, in Id right)
     {
-        ref int l = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in left._timestamp0));
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in right._timestamp0));
+        ref byte l = ref Unsafe.AsRef(in left._timestamp0);
+        ref byte r = ref Unsafe.AsRef(in right._timestamp0);
 
-        return l == r && Unsafe.Add(ref l, 1) == Unsafe.Add(ref r, 1) && Unsafe.Add(ref l, 2) == Unsafe.Add(ref r, 2);
+        uint diffHigh = Unsafe.ReadUnaligned<uint>(ref l) ^ Unsafe.ReadUnaligned<uint>(ref r);
+        ulong diffLow = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref l, 4)) ^ Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, 4));
+
+        return (diffHigh | diffLow) == 0;
     }
 
     private static ulong CalculateRandomValue(int seed)
