@@ -208,15 +208,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id Next()
     {
-        Id id = this;
+        ulong tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0)));
 
-        ref byte tailRef = ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8);
-        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref tailRef));
+        ulong nextTail = (tail & 0xFFFFFFFFFF000000ul) | ((tail + 1) & 0x0000000000FFFFFFul);
 
-        uint nextTail = (tail & 0xFF000000u) | ((tail + 1) & 0x00FFFFFFu);
-
-        Unsafe.WriteUnaligned(ref tailRef, BinaryPrimitives.ReverseEndianness(nextTail));
-
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), BinaryPrimitives.ReverseEndianness(nextTail));
+        
         return id;
     }
 
