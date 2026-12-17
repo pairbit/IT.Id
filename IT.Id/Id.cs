@@ -546,7 +546,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(Id left, Id right) => EqualsCore(in left, in right);
-    
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator !=(Id left, Id right) => !EqualsCore(in left, in right);
 
