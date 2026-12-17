@@ -243,43 +243,33 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int CompareTo(Id id)
     {
-        if (_timestamp0 != id._timestamp0) return _timestamp0 < id._timestamp0 ? -1 : 1;
-        if (_timestamp1 != id._timestamp1) return _timestamp1 < id._timestamp1 ? -1 : 1;
-        if (_timestamp2 != id._timestamp2) return _timestamp2 < id._timestamp2 ? -1 : 1;
-        if (_timestamp3 != id._timestamp3) return _timestamp3 < id._timestamp3 ? -1 : 1;
+        uint a = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
+        uint b = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in id._timestamp0)));
+        if (a != b)
+            return a < b ? -1 : 1;
 
-        if (_machine0 != id._machine0) return _machine0 < id._machine0 ? -1 : 1;
-        if (_machine1 != id._machine1) return _machine1 < id._machine1 ? -1 : 1;
-        if (_machine2 != id._machine2) return _machine2 < id._machine2 ? -1 : 1;
-
-        if (_pid0 != id._pid0) return _pid0 < id._pid0 ? -1 : 1;
-        if (_pid1 != id._pid1) return _pid1 < id._pid1 ? -1 : 1;
-
-        if (_increment0 != id._increment0) return _increment0 < id._increment0 ? -1 : 1;
-        if (_increment1 != id._increment1) return _increment1 < id._increment1 ? -1 : 1;
-        if (_increment2 != id._increment2) return _increment2 < id._increment2 ? -1 : 1;
+        ulong c = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0)));
+        ulong d = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in id._machine0)));
+        if (c != d)
+            return c < d ? -1 : 1;
 
         return 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(Id id)
     {
-        ref int l = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in _timestamp0));
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in id._timestamp0));
+        ref byte l = ref Unsafe.AsRef(in _timestamp0);
+        ref byte r = ref Unsafe.AsRef(in id._timestamp0);
 
-        return l == r && Unsafe.Add(ref l, 1) == Unsafe.Add(ref r, 1) && Unsafe.Add(ref l, 2) == Unsafe.Add(ref r, 2);
+        uint diffHigh = Unsafe.ReadUnaligned<uint>(ref l) ^ Unsafe.ReadUnaligned<uint>(ref r);
+        ulong diffLow = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref l, 4)) ^ Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, 4));
+
+        return (diffHigh | diffLow) == 0;
     }
-
-    //internal Boolean Equals4(Id id)
-    //{
-    //    ref byte bl = ref Unsafe.AsRef(in _timestamp0);
-    //    ref byte br = ref Unsafe.AsRef(in id._timestamp0);
-
-    //    return Unsafe.As<byte, long>(ref bl) == Unsafe.As<byte, long>(ref br) &&
-    //           Unsafe.As<byte, int>(ref Unsafe.Add(ref bl, 8)) == Unsafe.As<byte, int>(ref Unsafe.Add(ref br, 8));
-    //}
 
     public override bool Equals(object? obj) => obj is Id id && EqualsCore(in this, in id);
 
