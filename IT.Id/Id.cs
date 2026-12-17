@@ -80,7 +80,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         _machinePidReverse = BinaryPrimitives.ReverseEndianness(machinePid);
         _pid24 = (uint)(pid << 24);
         CurrentMachine = machine;
-        CurrentPid = pid;
+        CurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
         var seed = GetSeed();
         var random = CalculateRandomValue(seed);
@@ -197,7 +197,11 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public ushort Pid => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)));
 
-    public bool IsCurrentPid => Pid == CurrentPid;
+    public bool IsCurrentPid
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)) == CurrentPid;
+    }
 
     public uint Increment
     {
