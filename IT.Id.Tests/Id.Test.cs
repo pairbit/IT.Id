@@ -174,10 +174,17 @@ public class IdTest
         var xxh64_start = id.XXH64_Start();
         uint i = 0;
         var nextId = id.Next();
+        var indexes = new int[9];
+        var indexesCount = (ulong)indexes.Length;
         do
         {
+            var xxh64 = nextId.XXH64();
+            var index = (int)(xxh64 % indexesCount);
+            indexes[index]++;
+
             i++;
-            Assert.That(id.XXH64_End(xxh64_start, ++inc), Is.EqualTo(nextId.XXH64()));
+            Assert.That(id.XXH64_End(xxh64_start, ++inc), Is.EqualTo(xxh64));
+            Assert.That(id.SetIncrement(inc), Is.EqualTo(nextId));
 
             Assert.That(id.Timestamp, Is.EqualTo(nextId.Timestamp));
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
@@ -198,6 +205,11 @@ public class IdTest
         } while (true);
 
         Console.WriteLine($"Next: {i}");
+
+        for (i = 0; i < indexes.Length; i++)
+        {
+            Console.WriteLine($"{i} = {indexes[i]}");
+        }
     }
 
     [Test]
