@@ -30,10 +30,25 @@ public readonly partial struct Id
 
     public ulong XXH64()
     {
-        ref byte b = ref Unsafe.AsRef(in _timestamp0);
-        ulong h64 = Unsafe.As<byte, ulong>(ref b) * PRIME64_2;
+        ulong h64 = Unsafe.As<byte, ulong>(ref Unsafe.AsRef(in _timestamp0)) * PRIME64_2;
         h64 = (PRIME64_5 + 12) ^ ((h64 << 31 | h64 >> 33) * PRIME64_1);
-        h64 = ((h64 << 27 | h64 >> 37) * PRIME64_1 + PRIME64_4) ^ (Unsafe.As<byte, uint>(ref Unsafe.Add(ref b, 8)) * PRIME64_1);
+        h64 = ((h64 << 27 | h64 >> 37) * PRIME64_1 + PRIME64_4) ^ (Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _pid1)) * PRIME64_1);
+        h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
+        h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
+        h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;
+        return h64 ^ (h64 >> 32);
+    }
+
+    public ulong XXH64_Start()
+    {
+        ulong h64 = Unsafe.As<byte, ulong>(ref Unsafe.AsRef(in _timestamp0)) * PRIME64_2;
+        h64 = (PRIME64_5 + 12) ^ ((h64 << 31 | h64 >> 33) * PRIME64_1);
+        return ((h64 << 27 | h64 >> 37) * PRIME64_1 + PRIME64_4);
+    }
+
+    public ulong XXH64_End(ulong h64)
+    {
+        h64 ^= Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _pid1)) * PRIME64_1;
         h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
         h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
         h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;

@@ -329,7 +329,7 @@ public class IdTest
         {
             id = Id.New();
 
-            Assert.That(id.TryWrite(raw), Is.True); ;
+            Assert.That(id.TryWrite(raw), Is.True);
 
             var xxh32 = id.XXH32();
             var xxh64 = id.XXH64();
@@ -339,6 +339,8 @@ public class IdTest
 
             Assert.That(XxHash32.HashToUInt32(raw), Is.EqualTo(xxh32));
             Assert.That(XxHash64.HashToUInt64(raw), Is.EqualTo(xxh64));
+
+            Assert.That(id.XXH64_End(id.XXH64_Start()), Is.EqualTo(xxh64));
 
             raw.Clear();
         }
