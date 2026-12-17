@@ -208,28 +208,25 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id Next()
     {
-        ulong tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0)));
-
-        ulong nextTail = (tail & 0xFFFFFFFFFF000000ul) | ((tail + 1) & 0x0000000000FFFFFFul);
+        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
+        uint nextTail = (tail & 0xFF000000u) | ((tail + 1) & 0x00FFFFFFu);
 
         Unsafe.SkipInit(out Id id);
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), BinaryPrimitives.ReverseEndianness(nextTail));
-        
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(nextTail));
+
         return id;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id SetIncrement(uint increment)
     {
-        Id id = this;
-
-        ref byte tailRef = ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8);
-        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref tailRef));
-
+        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
         uint nextTail = (tail & 0xFF000000u) | (increment & 0x00FFFFFFu);
 
-        Unsafe.WriteUnaligned(ref tailRef, BinaryPrimitives.ReverseEndianness(nextTail));
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(nextTail));
 
         return id;
     }
