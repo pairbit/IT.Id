@@ -572,13 +572,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     {
         Id id = default;
 
+        //TODO: refactor
         ref var b = ref Unsafe.As<Id, byte>(ref id);
 
         Unsafe.WriteUnaligned(ref b, BinaryPrimitives.ReverseEndianness(timestamp));
 
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 4), _machinePidReverse);
 
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_pid24 | UInc()));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_pid24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
 
         return id;
     }
@@ -594,13 +595,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     {
         Id id = default;
 
+        //TODO: refactor
         ref var b = ref Unsafe.As<Id, byte>(ref id);
 
         Unsafe.WriteUnaligned(ref b, BinaryPrimitives.ReverseEndianness(timestamp));
 
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 4), _random8Reverse);
 
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_random24 | UInc()));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_random24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
 
         return id;
     }
@@ -688,16 +690,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static uint GetTimestamp()
     {
         return (uint)(long)Math.Floor((double)(DateTime.UtcNow.Ticks - _unixEpochTicks) / TimeSpan.TicksPerSecond);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint UInc() => (uint)Inc();
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Inc()
-    {
-        // only use low order 3 bytes
-        return Interlocked.Add(ref _staticIncrement, 1) & 0x00ffffff;
     }
 
     private static ushort GetPid()

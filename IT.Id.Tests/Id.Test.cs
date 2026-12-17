@@ -99,6 +99,10 @@ public class IdTest
             Assert.That(id.IsCurrentMachine, Is.True);
             Assert.That(id.IsCurrentPid, Is.True);
             Assert.That(id.IsCurrentRandom, Is.False);
+
+            Assert.That(id.Machine, Is.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.Not.EqualTo(Id.CurrentRandom));
         }
 
         id = Id.NewObjectId();
@@ -114,6 +118,10 @@ public class IdTest
             Assert.That(id.IsCurrentMachine, Is.False);
             Assert.That(id.IsCurrentPid, Is.False);
             Assert.That(id.IsCurrentRandom, Is.True);
+
+            Assert.That(id.Machine, Is.Not.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.Not.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.EqualTo(Id.CurrentRandom));
         }
     }
 
@@ -148,6 +156,10 @@ public class IdTest
             Assert.That(id.IsCurrentMachine, Is.True);
             Assert.That(id.IsCurrentPid, Is.True);
             Assert.That(id.IsCurrentRandom, Is.False);
+
+            Assert.That(id.Machine, Is.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.Not.EqualTo(Id.CurrentRandom));
         }
 
         id = Id.NewObjectId();
@@ -163,6 +175,10 @@ public class IdTest
             Assert.That(id.IsCurrentMachine, Is.False);
             Assert.That(id.IsCurrentPid, Is.False);
             Assert.That(id.IsCurrentRandom, Is.True);
+
+            Assert.That(id.Machine, Is.Not.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.Not.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.EqualTo(Id.CurrentRandom));
         }
     }
 
