@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -110,27 +111,12 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public Id(uint timestamp, uint machine, ushort pid, uint increment)
     {
-        if ((machine & 0xff000000) != 0) throw new ArgumentOutOfRangeException(nameof(machine), "The machine value must be between 0 and 16777215 (it must fit in 3 bytes).");
-
-        if ((increment & 0xff000000) != 0) throw new ArgumentOutOfRangeException(nameof(increment), "The increment value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        if (((machine | increment) & 0xff000000) != 0)
+            ThrowOutOfRangeMachineOrIncrement(machine);
 
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
-
-        //_timestamp0 = (byte)(timestamp >> 24);
-        //_timestamp1 = (byte)(timestamp >> 16);
-        //_timestamp2 = (byte)(timestamp >> 8);
-        //_timestamp3 = (byte)timestamp;
-
-        _machine0 = (byte)(machine >> 16);
-        _machine1 = (byte)(machine >> 8);
-        _machine2 = (byte)machine;
-
-        _pid0 = (byte)(pid >> 8);
-        _pid1 = (byte)pid;
-
-        _increment0 = (byte)(increment >> 16);
-        _increment1 = (byte)(increment >> 8);
-        _increment2 = (byte)increment;
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((machine << 8) | (uint)(pid >> 8)));
+        Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness(((uint)pid << 24) | increment));
 
         //Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((machine << 8) | ((pid >> 8) & 0xff)));
         //Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness((pid << 24) | increment));
@@ -680,6 +666,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         if (dateTime == DateTime.MaxValue) return DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
 
         return dateTime.ToUniversalTime();
+    }
+
+#if NET || NETSTANDARD2_1_OR_GREATER
+    [DoesNotReturn]
+#endif
+    private static void ThrowOutOfRangeMachineOrIncrement(uint machine)
+    {
+        throw new ArgumentOutOfRangeException((machine & 0xff000000) != 0 ? "machine" : "increment", "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
     }
 
     #endregion Private Methods
