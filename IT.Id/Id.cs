@@ -576,6 +576,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     //[LibraryImport("libSystem.Native", EntryPoint = "SystemNative_GetSystemTimeAsTicks")]
     //internal static partial long GetSystemTimeAsTicks();
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Id New(uint timestamp)
     {
         Unsafe.SkipInit(out Id id);
