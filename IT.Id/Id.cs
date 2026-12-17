@@ -123,6 +123,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(((ulong)machine << 40) | ((ulong)pid << 24) | increment));
 
+        [StackTraceHidden]
 #if NET || NETSTANDARD2_1_OR_GREATER
         [DoesNotReturn]
 #endif
@@ -141,7 +142,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((random << 24) | increment));
-
+        
+        [StackTraceHidden]
 #if NET || NETSTANDARD2_1_OR_GREATER
         [DoesNotReturn]
 #endif
