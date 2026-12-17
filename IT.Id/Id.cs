@@ -688,6 +688,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint GetTimestamp()
     {
+        //TODO: (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return (uint)(long)Math.Floor((double)(DateTime.UtcNow.Ticks - _unixEpochTicks) / TimeSpan.TicksPerSecond);
     }
 
