@@ -54,7 +54,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     /// </summary>
     public static readonly uint CurrentMachine;
     public static readonly ushort CurrentPid;
-    
+
     public static readonly Id Empty = default;
     public static readonly Id Min = new(0, 0, 0);
     public static readonly Id Max = new(uint.MaxValue, uint.MaxValue, uint.MaxValue);
@@ -151,7 +151,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((random << 24) | increment));
-        
+
         [StackTraceHidden]
 #if NET || NETSTANDARD2_1_OR_GREATER
         [DoesNotReturn]
