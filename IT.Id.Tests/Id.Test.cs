@@ -133,6 +133,8 @@ public class IdTest
     [Test]
     public void NextTest()
     {
+        Id._staticIncrement = 16_777_214;
+
         var id = Id.New();
         for (int i = 1; i < 1000; i++)
         {
@@ -141,7 +143,7 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.True);
             Assert.That(id.IsCurrentPid, Is.True);
@@ -156,7 +158,7 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.False);
             Assert.That(id.IsCurrentPid, Is.False);

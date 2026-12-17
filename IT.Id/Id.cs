@@ -610,17 +610,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     public static Id NewObjectId(DateTime timestamp) => NewObjectId(GetTimestampFromDateTime(timestamp));
 
     public static Id Next(Id id)
-    {
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
-
-        var inc = Inc();
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 9), (byte)(inc >> 16));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 10), (byte)(inc >> 8));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 11), (byte)inc);
-
-        return id;
-    }
+        => id.SetIncrement((uint)Interlocked.Increment(ref _staticIncrement));
 
     #endregion New
 
