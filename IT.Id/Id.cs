@@ -43,14 +43,18 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static readonly uint _random8Reverse;
     internal static int _staticIncrement;
 
+    private static readonly ulong _rawCurrentRandom;
+    private static readonly uint _rawCurrentMachine;
     private static readonly ushort _rawCurrentPid;
+
+    public static readonly ulong CurrentRandom;
 
     /// <summary>
     /// First 3 bytes of machine name hash
     /// </summary>
     public static readonly uint CurrentMachine;
     public static readonly ushort CurrentPid;
-    public static readonly ulong CurrentRandom;
+    
     public static readonly Id Empty = default;
     public static readonly Id Min = new(0, 0, 0);
     public static readonly Id Max = new(uint.MaxValue, uint.MaxValue, uint.MaxValue);
@@ -82,6 +86,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         _machinePidReverse = BinaryPrimitives.ReverseEndianness(machinePid);
         _pid24 = (uint)(pid << 24);
         CurrentMachine = machine;
+        _rawCurrentMachine = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(machine << 8) : (machine << 8);
         CurrentPid = pid;
         _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
@@ -90,6 +95,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         _random8Reverse = BinaryPrimitives.ReverseEndianness((uint)(random >> 8));
         _random24 = (uint)(random << 24);
         CurrentRandom = random;
+        _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(random << 24) : (random << 24);
 
         _staticIncrement = new Random().Next();
     }
@@ -192,11 +198,29 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public ulong Random => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0))) >> 24;
 
-    public bool IsCurrentRandom => Random == CurrentRandom;
+    public bool IsCurrentRandom
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            ulong raw = Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0));
+            ulong mask = BitConverter.IsLittleEndian ? 0x000000FFFFFFFFFFul : 0xFFFFFFFFFF000000ul;
+            return (raw & mask) == _rawCurrentRandom;
+        }
+    }
 
     public uint Machine => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) >> 8;
 
-    public bool IsCurrentMachine => Machine == CurrentMachine;
+    public bool IsCurrentMachine
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            uint raw = Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0));
+            uint mask = BitConverter.IsLittleEndian ? 0x00FFFFFFu : 0xFFFFFF00u;
+            return (raw & mask) == _rawCurrentMachine;
+        }
+    }
 
     public ushort Pid => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)));
 
