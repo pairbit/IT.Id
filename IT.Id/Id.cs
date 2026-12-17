@@ -199,8 +199,11 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public bool IsCurrentPid => Pid == CurrentPid;
 
-    public uint Increment => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _increment0))) >> 8;
-
+    public uint Increment
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1))) & 0x00FFFFFFu;
+    }
     public DateTimeOffset Created => _unixEpoch.AddSeconds(Timestamp);
 
     #endregion Props
@@ -232,7 +235,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
         return id;
     }
-
 
     public byte[] ToByteArray()
     {
