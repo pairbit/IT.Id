@@ -1,5 +1,9 @@
-﻿using System.Buffers.Binary;
+﻿using System;
+using System.Buffers.Binary;
+#if NET
 using System.Numerics;
+#endif
+
 using System.Runtime.CompilerServices;
 
 namespace IT;
@@ -43,39 +47,50 @@ public readonly partial struct Id
         return h32 ^ (h32 >> 16);
     }
 
-    public ulong XXH64()
-    {
-        ulong h64 = Unsafe.As<byte, ulong>(ref Unsafe.AsRef(in _timestamp0)) * PRIME64_2;
-        h64 = (PRIME64_5 + 12) ^ ((h64 << 31 | h64 >> 33) * PRIME64_1);
-        h64 = ((h64 << 27 | h64 >> 37) * PRIME64_1 + PRIME64_4) ^ (Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _pid1)) * PRIME64_1);
-        h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
-        h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
-        h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;
-        return h64 ^ (h64 >> 32);
-    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ulong XXH64() => XXH64_End(XXH64_Start());
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_Start()
     {
-        ulong h64 = Unsafe.As<byte, ulong>(ref Unsafe.AsRef(in _timestamp0)) * PRIME64_2;
+#if NET
+        ulong v0 = Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0));
+        ulong h64 = (PRIME64_5 + 12) ^ (BitOperations.RotateLeft(v0 * PRIME64_2, 31) * PRIME64_1);
+        return BitOperations.RotateLeft(h64, 27) * PRIME64_1 + PRIME64_4;
+#else
+        ulong h64 = Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0)) * PRIME64_2;
         h64 = (PRIME64_5 + 12) ^ ((h64 << 31 | h64 >> 33) * PRIME64_1);
         return ((h64 << 27 | h64 >> 37) * PRIME64_1 + PRIME64_4);
+#endif
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_End(ulong h64)
     {
-        h64 ^= Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _pid1)) * PRIME64_1;
-        h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
-        h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
-        h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;
-        return h64 ^ (h64 >> 32);
+        return XXH64_Finalize(h64, Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_End(ulong h64, uint inc)
     {
-        h64 ^= (BinaryPrimitives.ReverseEndianness(inc & 0x00ffffff) | _pid1) * PRIME64_1;
+        uint tail = ((uint)_pid1 << 24) | (inc & 0x00FFFFFFu);
+        uint v2 = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(tail) : tail;
+        return XXH64_Finalize(h64, v2);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ulong XXH64_Finalize(ulong h64, uint v2)
+    {
+        h64 ^= v2 * PRIME64_1;
+#if NET
+        h64 = BitOperations.RotateLeft(h64, 23) * PRIME64_2 + PRIME64_3;
+#else
         h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
-        h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
-        h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;
+#endif
+        h64 ^= h64 >> 33;
+        h64 *= PRIME64_2;
+        h64 ^= h64 >> 29;
+        h64 *= PRIME64_3;
         return h64 ^ (h64 >> 32);
     }
 }
