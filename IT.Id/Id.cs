@@ -90,7 +90,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         CurrentPid = pid;
         _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
-        var seed = GetSeed();
+        var seed = (int)DateTime.UtcNow.Ticks ^ GetMachineHash() ^ pid;
         var random = CalculateRandomValue(seed);
         _random8Reverse = BinaryPrimitives.ReverseEndianness((uint)(random >> 8));
         _random24 = (uint)(random << 24);
@@ -654,8 +654,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         var combined = (ulong)(uint)high << 32 | (uint)low;
         return combined & 0xffffffffff; // low order 5 bytes
     }
-
-    private static int GetSeed() => (int)DateTime.UtcNow.Ticks ^ GetMachineHash() ^ GetPid();
 
     /// <summary>
     /// Gets the current process id.  This method exists because of how CAS operates on the call stack, checking
