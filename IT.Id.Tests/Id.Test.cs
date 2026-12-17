@@ -165,6 +165,38 @@ public class IdTest
     }
 
     [Test]
+    public void NextLocalTest()
+    {
+        //Id._staticIncrement = 16_777_214;
+        var id = Id.NewObjectId();
+        int i = 0;
+        var nextId = id.Next();
+        do
+        {
+            i++;
+
+            Assert.That(id.Timestamp, Is.EqualTo(nextId.Timestamp));
+            Assert.That(id.Random, Is.EqualTo(nextId.Random));
+            Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
+            Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
+
+            if (nextId.Increment == id.Increment)
+            {
+                Assert.That(id, Is.EqualTo(nextId));
+                break;
+            }
+
+            Id.NewObjectId();
+            nextId = nextId.Next();
+
+            if (i > 1000) break;
+        } while (true);
+
+        Console.WriteLine($"Next: {i}");
+    }
+
+    [Test]
     public void EqualsTest()
     {
         var staticIncrement = int.MaxValue - 1000;

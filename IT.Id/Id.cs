@@ -210,6 +210,20 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     #endregion Props
 
+    public Id Next()
+    {
+        var id = this;
+        ref var b = ref Unsafe.As<Id, byte>(ref id);
+
+        var inc = (Increment + 1) & 0x00ffffff;
+
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 9), (byte)(inc >> 16));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 10), (byte)(inc >> 8));
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 11), (byte)inc);
+
+        return id;
+    }
+
     public byte[] ToByteArray()
     {
         var bytes = new byte[12];
@@ -219,7 +233,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return bytes;
     }
 
-    public Boolean TryWrite(Span<byte> bytes)
+    public bool TryWrite(Span<byte> bytes)
     {
         if (bytes.Length < 12) return false;
 
@@ -228,7 +242,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return true;
     }
 
-    public Int32 CompareTo(Id id)
+    public int CompareTo(Id id)
     {
         if (_timestamp0 != id._timestamp0) return _timestamp0 < id._timestamp0 ? -1 : 1;
         if (_timestamp1 != id._timestamp1) return _timestamp1 < id._timestamp1 ? -1 : 1;
@@ -249,7 +263,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return 0;
     }
 
-    public Boolean Equals(Id id)
+    public bool Equals(Id id)
     {
         ref int l = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in _timestamp0));
         ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in id._timestamp0));
