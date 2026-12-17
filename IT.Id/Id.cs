@@ -303,20 +303,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public int CompareTo(Id id)
-    {
-        uint a = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
-        uint b = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in id._timestamp0)));
-        if (a != b)
-            return a < b ? -1 : 1;
-
-        ulong c = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0)));
-        ulong d = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in id._machine0)));
-        if (c != d)
-            return c < d ? -1 : 1;
-
-        return 0;
-    }
+    public int CompareTo(Id id) => CompareCore(in this, in id);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(Id id) => EqualsCore(in this, in id);
@@ -548,19 +535,23 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     #region Operators
 
-    public static Boolean operator <(Id left, Id right) => left.CompareTo(right) < 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator <(Id left, Id right) => CompareCore(in left, in right) < 0;
 
-    public static Boolean operator <=(Id left, Id right) => left.CompareTo(right) <= 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator <=(Id left, Id right) => CompareCore(in left, in right) <= 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator ==(Id left, Id right) => EqualsCore(in left, in right);
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Boolean operator ==(Id left, Id right) => EqualsCore(in left, in right);
-    
+    public static bool operator !=(Id left, Id right) => !EqualsCore(in left, in right);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Boolean operator !=(Id left, Id right) => !EqualsCore(in left, in right);
+    public static bool operator >=(Id left, Id right) => CompareCore(in left, in right) >= 0;
 
-    public static Boolean operator >=(Id left, Id right) => left.CompareTo(right) >= 0;
-
-    public static Boolean operator >(Id left, Id right) => left.CompareTo(right) > 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator >(Id left, Id right) => CompareCore(in left, in right) > 0;
 
     #endregion Operators
 
@@ -642,6 +633,22 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         ulong diffLow = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref l, 4)) ^ Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, 4));
 
         return (diffHigh | diffLow) == 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CompareCore(in Id left, in Id right)
+    {
+        uint a = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in left._timestamp0)));
+        uint b = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in right._timestamp0)));
+        if (a != b)
+            return a < b ? -1 : 1;
+
+        ulong c = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in left._machine0)));
+        ulong d = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in right._machine0)));
+        if (c != d)
+            return c < d ? -1 : 1;
+
+        return 0;
     }
 
     private static ulong CalculateRandomValue(int seed)
