@@ -26,18 +26,18 @@ public readonly partial struct Id
     public uint XXH32()
     {
         ref byte p = ref Unsafe.AsRef(in _timestamp0);
-        uint v0 = Unsafe.ReadUnaligned<uint>(ref p);
-        uint v1 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 4));
-        uint v2 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 8));
+        uint m0 = Unsafe.ReadUnaligned<uint>(ref p) * PRIME32_3;
+        uint m1 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 4)) * PRIME32_3;
+        uint m2 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 8)) * PRIME32_3;
 
-        uint h32 = (PRIME32_5 + 12) + v0 * PRIME32_3;
+        uint h32 = (PRIME32_5 + 12) + m0;
 #if NET
-        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + v1 * PRIME32_3;
-        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + v2 * PRIME32_3;
+        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + m1;
+        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + m2;
         h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4;
 #else
-        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + v1 * PRIME32_3;
-        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + v2 * PRIME32_3;
+        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + m1;
+        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + m2;
         h32 = (h32 << 17 | h32 >> 15) * PRIME32_4;
 #endif
         h32 ^= h32 >> 15;
