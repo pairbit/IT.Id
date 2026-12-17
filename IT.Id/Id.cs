@@ -213,7 +213,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         ref byte tailRef = ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8);
         uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref tailRef));
 
-        // Инкрементируем младшие 24 бита, сохраняя старшие 8 бит (_pid1) нетронутыми даже при переполнении 0xFFFFFF -> 0x000000
         uint nextTail = (tail & 0xFF000000u) | ((tail + 1) & 0x00FFFFFFu);
 
         Unsafe.WriteUnaligned(ref tailRef, BinaryPrimitives.ReverseEndianness(nextTail));
