@@ -39,7 +39,8 @@ public readonly partial struct Id
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ulong XXH64() => XXH64_End(XXH64_Start());
+    public ulong XXH64()
+        => XXH64_Finalize(XXH64_Start(), Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_Start()
@@ -51,9 +52,7 @@ public readonly partial struct Id
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_End(ulong h64)
-    {
-        return XXH64_Finalize(h64, Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
-    }
+        => XXH64_Finalize(h64, Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_End(ulong h64, uint inc)
