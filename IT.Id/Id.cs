@@ -599,18 +599,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     /// <summary>
     /// https://www.mongodb.com/docs/manual/reference/method/ObjectId/
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Id NewObjectId(uint timestamp)
     {
-        Id id = default;
-
-        //TODO: refactor
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
-
-        Unsafe.WriteUnaligned(ref b, BinaryPrimitives.ReverseEndianness(timestamp));
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 4), _random8Reverse);
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_random24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), _random8Reverse);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(_random24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
 
         return id;
     }
