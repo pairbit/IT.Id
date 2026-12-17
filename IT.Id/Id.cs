@@ -124,9 +124,10 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public Id(uint timestamp, ulong random, uint increment)
     {
-        if (random > 0xffffffffff) throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
+        if (((random >> 40) | (increment >> 24)) != 0)
+            ThrowOutOfRangeRandomOrIncrement(random);
 
-        if (increment > 0xffffff) throw new ArgumentOutOfRangeException(nameof(increment), "The increment value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        //Unsafe.SkipInit(out this);
 
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((uint)(random >> 8)));
@@ -674,6 +675,17 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static void ThrowOutOfRangeMachineOrIncrement(uint machine)
     {
         throw new ArgumentOutOfRangeException((machine & 0xff000000) != 0 ? "machine" : "increment", "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
+    }
+
+#if NET || NETSTANDARD2_1_OR_GREATER
+    [DoesNotReturn]
+#endif
+    private static void ThrowOutOfRangeRandomOrIncrement(ulong random)
+    {
+        if (random > 0xffffffffff)
+            throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
+
+        throw new ArgumentOutOfRangeException("increment", "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
     }
 
     #endregion Private Methods
