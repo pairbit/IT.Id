@@ -1,4 +1,5 @@
 ﻿using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace IT;
@@ -17,15 +18,28 @@ public readonly partial struct Id
     private const ulong PRIME64_4 = 9650029242287828579ul;
     private const ulong PRIME64_5 = 2870177450012600261ul;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint XXH32()
     {
-        ref uint i = ref Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _timestamp0));
-        var h32 = PRIME32_5 + 12 + i * PRIME32_3;
-        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + Unsafe.Add(ref i, 1) * PRIME32_3;
-        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + Unsafe.Add(ref i, 2) * PRIME32_3;
+        ref byte p = ref Unsafe.AsRef(in _timestamp0);
+        uint v0 = Unsafe.ReadUnaligned<uint>(ref p);
+        uint v1 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 4));
+        uint v2 = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref p, 8));
+
+        uint h32 = (PRIME32_5 + 12) + v0 * PRIME32_3;
+#if NET
+        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + v1 * PRIME32_3;
+        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4 + v2 * PRIME32_3;
+        h32 = BitOperations.RotateLeft(h32, 17) * PRIME32_4;
+#else
+        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + v1 * PRIME32_3;
+        h32 = (h32 << 17 | h32 >> 15) * PRIME32_4 + v2 * PRIME32_3;
         h32 = (h32 << 17 | h32 >> 15) * PRIME32_4;
-        h32 = (h32 ^ (h32 >> 15)) * PRIME32_2;
-        h32 = (h32 ^ (h32 >> 13)) * PRIME32_3;
+#endif
+        h32 ^= h32 >> 15;
+        h32 *= PRIME32_2;
+        h32 ^= h32 >> 13;
+        h32 *= PRIME32_3;
         return h32 ^ (h32 >> 16);
     }
 
