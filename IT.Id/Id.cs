@@ -223,18 +223,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id SetIncrement(uint increment)
     {
-        var id = this;
+        Id id = this;
 
-        ref uint tail = ref Unsafe.As<byte, uint>(ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8));
+        ref byte tailRef = ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8);
+        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref tailRef));
 
-        if (BitConverter.IsLittleEndian)
-        {
-            tail = (tail & 0x000000FFu) | (BinaryPrimitives.ReverseEndianness(increment) & 0xFFFFFF00u);
-        }
-        else
-        {
-            tail = (tail & 0xFF000000u) | (increment & 0x00FFFFFFu);
-        }
+        uint nextTail = (tail & 0xFF000000u) | (increment & 0x00FFFFFFu);
+
+        Unsafe.WriteUnaligned(ref tailRef, BinaryPrimitives.ReverseEndianness(nextTail));
 
         return id;
     }
