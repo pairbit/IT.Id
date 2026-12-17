@@ -43,6 +43,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static readonly uint _random8Reverse;
     internal static int _staticIncrement;
 
+    private static readonly ushort _rawCurrentPid;
+
     /// <summary>
     /// First 3 bytes of machine name hash
     /// </summary>
@@ -80,7 +82,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         _machinePidReverse = BinaryPrimitives.ReverseEndianness(machinePid);
         _pid24 = (uint)(pid << 24);
         CurrentMachine = machine;
-        CurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
+        CurrentPid = pid;
+        _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
         var seed = GetSeed();
         var random = CalculateRandomValue(seed);
@@ -200,7 +203,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     public bool IsCurrentPid
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)) == CurrentPid;
+        get => Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)) == _rawCurrentPid;
     }
 
     public uint Increment
