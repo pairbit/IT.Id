@@ -310,10 +310,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public override bool Equals(object? obj) => obj is Id id && EqualsCore(in this, in id);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override int GetHashCode()
     {
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in _timestamp0));
-        return r ^ Unsafe.Add(ref r, 1) ^ Unsafe.Add(ref r, 2);
+        ref byte p = ref Unsafe.AsRef(in _timestamp0);
+        uint a = Unsafe.ReadUnaligned<uint>(ref p);
+        ulong b = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref p, 4));
+        return HashCode.Combine(a, b);
     }
 
     #region ToString
