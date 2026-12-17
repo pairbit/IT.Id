@@ -204,6 +204,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1))) & 0x00FFFFFFu;
     }
+
     public DateTimeOffset Created => _unixEpoch.AddSeconds(Timestamp);
 
     #endregion Props
