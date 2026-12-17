@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace IT;
 
@@ -49,6 +50,15 @@ public readonly partial struct Id
     public ulong XXH64_End(ulong h64)
     {
         h64 ^= Unsafe.As<byte, uint>(ref Unsafe.AsRef(in _pid1)) * PRIME64_1;
+        h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
+        h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
+        h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;
+        return h64 ^ (h64 >> 32);
+    }
+
+    public ulong XXH64_End(ulong h64, uint inc)
+    {
+        h64 ^= (BinaryPrimitives.ReverseEndianness(inc & 0x00ffffff) | _pid1) * PRIME64_1;
         h64 = (h64 << 23 | h64 >> 41) * PRIME64_2 + PRIME64_3;
         h64 = (h64 ^ (h64 >> 33)) * PRIME64_2;
         h64 = (h64 ^ (h64 >> 29)) * PRIME64_3;

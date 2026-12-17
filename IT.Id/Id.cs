@@ -210,12 +210,14 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     #endregion Props
 
-    public Id Next()
+    public Id Next() => SetIncrement(Increment + 1);
+
+    public Id SetIncrement(uint increment)
     {
         var id = this;
         ref var b = ref Unsafe.As<Id, byte>(ref id);
 
-        var inc = (Increment + 1) & 0x00ffffff;
+        var inc = increment & 0x00ffffff;
 
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 9), (byte)(inc >> 16));
         Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 10), (byte)(inc >> 8));

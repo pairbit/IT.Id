@@ -167,13 +167,17 @@ public class IdTest
     [Test]
     public void NextLocalTest()
     {
-        //Id._staticIncrement = 16_777_214;
+        Id._staticIncrement = 16_777_214;
+
         var id = Id.NewObjectId();
-        int i = 0;
+        var inc = id.Increment;
+        var xxh64_start = id.XXH64_Start();
+        uint i = 0;
         var nextId = id.Next();
         do
         {
             i++;
+            Assert.That(id.XXH64_End(xxh64_start, ++inc), Is.EqualTo(nextId.XXH64()));
 
             Assert.That(id.Timestamp, Is.EqualTo(nextId.Timestamp));
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
