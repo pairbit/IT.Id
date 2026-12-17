@@ -79,7 +79,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     static Id()
     {
-        uint machine = XXH24(Environment.MachineName);
+        string machineName = Environment.MachineName;
+        uint machine = XXH24(machineName);
         ushort pid = GetPid();
         int machinePid = ((int)machine << 8) | ((pid >> 8) & 0xff);
 
@@ -90,7 +91,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         CurrentPid = pid;
         _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
-        var seed = (int)DateTime.UtcNow.Ticks ^ GetMachineHash() ^ pid;
+        var seed = (int)DateTime.UtcNow.Ticks ^ (0x00ffffff & machineName.GetHashCode()) ^ pid;
+
         var random = CalculateRandomValue(seed);
         _random8Reverse = BinaryPrimitives.ReverseEndianness((uint)(random >> 8));
         _random24 = (uint)(random << 24);
@@ -668,13 +670,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 #else
         return Process.GetCurrentProcess().Id;
 #endif
-    }
-
-    private static int GetMachineHash()
-    {
-        // use instead of Dns.HostName so it will work offline
-        var machineName = Environment.MachineName;
-        return 0x00ffffff & machineName.GetHashCode(); // use first 3 bytes of hash
     }
 
     private static uint XXH24(string machineName)
