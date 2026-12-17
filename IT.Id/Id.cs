@@ -215,13 +215,17 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     public Id SetIncrement(uint increment)
     {
         var id = this;
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
 
-        var inc = increment & 0x00ffffff;
+        ref uint tail = ref Unsafe.As<byte, uint>(ref Unsafe.Add(ref Unsafe.As<Id, byte>(ref id), 8));
 
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 9), (byte)(inc >> 16));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 10), (byte)(inc >> 8));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 11), (byte)inc);
+        if (BitConverter.IsLittleEndian)
+        {
+            tail = (tail & 0x000000FFu) | (BinaryPrimitives.ReverseEndianness(increment) & 0xFFFFFF00u);
+        }
+        else
+        {
+            tail = (tail & 0xFF000000u) | (increment & 0x00FFFFFFu);
+        }
 
         return id;
     }
