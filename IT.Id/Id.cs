@@ -93,6 +93,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     #region Ctors
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length != 12) ThrowArgumentException();
@@ -101,6 +102,9 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
         //https://github.com/dotnet/runtime/pull/78446
         [StackTraceHidden]
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
         static void ThrowArgumentException() => throw new ArgumentException("The byte array must be 12 bytes long.", nameof(bytes));
     }
 
@@ -109,52 +113,62 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     {
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, uint machine, ushort pid, uint increment)
     {
         if (((machine | increment) & 0xff000000) != 0)
-            ThrowOutOfRangeMachineOrIncrement(machine);
+            ThrowOutOfRange(machine);
 
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((machine << 8) | (uint)(pid >> 8)));
-        Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness(((uint)pid << 24) | increment));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(((ulong)machine << 40) | ((ulong)pid << 24) | increment));
 
-        //Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((machine << 8) | ((pid >> 8) & 0xff)));
-        //Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness((pid << 24) | increment));
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
+        static void ThrowOutOfRange(uint machine)
+        {
+            throw new ArgumentOutOfRangeException((machine & 0xff000000) != 0 ? nameof(machine) : nameof(increment), "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, ulong random, uint increment)
     {
         if (((random >> 40) | (increment >> 24)) != 0)
-            ThrowOutOfRangeRandomOrIncrement(random);
+            ThrowOutOfRange(random);
 
-        //Unsafe.SkipInit(out this);
-
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((uint)(random >> 8)));
-        Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness((uint)(random << 24) | increment));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((random << 24) | increment));
+
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
+        static void ThrowOutOfRange(ulong random)
+        {
+            if (random > 0xffffffffff)
+                throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
+
+            throw new ArgumentOutOfRangeException(nameof(increment), "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, uint machinePid, uint pidIncrement)
     {
-        //_timestamp0 = (byte)(timestamp >> 24);
-        //_timestamp1 = (byte)(timestamp >> 16);
-        //_timestamp2 = (byte)(timestamp >> 8);
-        //_timestamp3 = (byte)timestamp;
-
-        //_machine0 = (byte)(machinePid >> 24);
-        //_machine1 = (byte)(machinePid >> 16);
-        //_machine2 = (byte)(machinePid >> 8);
-
-        //_pid0 = (byte)machinePid;
-        //_pid1 = (byte)(pidIncrement >> 24);
-
-        //_increment0 = (byte)(pidIncrement >> 16);
-        //_increment1 = (byte)(pidIncrement >> 8);
-        //_increment2 = (byte)pidIncrement;
-
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(machinePid));
         Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness(pidIncrement));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Id(uint timestamp, ulong randomIncrement)
+    {
+        Unsafe.SkipInit(out this);
+        Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(randomIncrement));
     }
 
     #endregion Ctors
@@ -667,25 +681,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         if (dateTime == DateTime.MaxValue) return DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc);
 
         return dateTime.ToUniversalTime();
-    }
-
-#if NET || NETSTANDARD2_1_OR_GREATER
-    [DoesNotReturn]
-#endif
-    private static void ThrowOutOfRangeMachineOrIncrement(uint machine)
-    {
-        throw new ArgumentOutOfRangeException((machine & 0xff000000) != 0 ? "machine" : "increment", "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
-    }
-
-#if NET || NETSTANDARD2_1_OR_GREATER
-    [DoesNotReturn]
-#endif
-    private static void ThrowOutOfRangeRandomOrIncrement(ulong random)
-    {
-        if (random > 0xffffffffff)
-            throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
-
-        throw new ArgumentOutOfRangeException("increment", "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
     }
 
     #endregion Private Methods
