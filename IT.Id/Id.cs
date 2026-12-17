@@ -184,15 +184,11 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public uint Timestamp => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
 
-    //internal Int32 Timestamp3 => _timestamp0 << 24 | _timestamp1 << 16 | _timestamp2 << 8 | _timestamp3;
-
-    public ulong Random => ((ulong)BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) << 8) | _pid1;
+    public ulong Random => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0))) >> 24;
 
     public bool IsCurrentRandom => Random == CurrentRandom;
 
-    //internal Int32 Machine3 => (_machine0 << 16 | _machine1 << 8 | _machine2) & 0xffffff;
-
-    public uint Machine => (BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) >> 8) & 0xffffff;
+    public uint Machine => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) >> 8;
 
     public bool IsCurrentMachine => Machine == CurrentMachine;
 
@@ -200,11 +196,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     public bool IsCurrentPid => Pid == CurrentPid;
 
-    //internal Int16 Pid3 => (short)(_pid0 << 8 | _pid1);
-
-    public uint Increment => (BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _increment0))) >> 8) & 0xffffff;
-
-    //internal Int32 Increment3 => (_increment0 << 16 | _increment1 << 8 | _increment2) & 0xffffff;
+    public uint Increment => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _increment0))) >> 8;
 
     public DateTimeOffset Created => _unixEpoch.AddSeconds(Timestamp);
 
