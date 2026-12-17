@@ -58,9 +58,9 @@ public readonly partial struct Id
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong XXH64_End(ulong h64, uint inc)
     {
-        uint tail = ((uint)_pid1 << 24) | (inc & 0x00FFFFFFu);
-        uint v2 = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(tail) : tail;
-        return XXH64_Finalize(h64, v2);
+        return XXH64_Finalize(h64, BitConverter.IsLittleEndian
+            ? (_pid1 | (BinaryPrimitives.ReverseEndianness(inc) & 0xFFFFFF00u))
+            : (((uint)_pid1 << 24) | (inc & 0x00FFFFFFu)));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
