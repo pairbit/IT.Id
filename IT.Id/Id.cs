@@ -39,6 +39,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     private static readonly uint _pid24;
     private static readonly uint _machinePidReverse;
+    private static readonly ulong _machinePid40;
     private static readonly ulong _random40;
     internal static int _staticIncrement;
 
@@ -83,6 +84,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         ushort pid = GetPid();
         int machinePid = ((int)machine << 8) | ((pid >> 8) & 0xff);
 
+        _machinePid40 = ((ulong)machine << 40) | ((ulong)pid << 24);
         _machinePidReverse = (uint)BinaryPrimitives.ReverseEndianness(machinePid);
         _pid24 = (uint)(pid << 24);
         CurrentMachine = machine;
@@ -575,7 +577,17 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     //internal static partial long GetSystemTimeAsTicks();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Id New(uint timestamp) => NewCore(timestamp, _machinePidReverse, _pid24);
+    public static Id New(uint timestamp)
+    {
+        uint inc = (uint)Interlocked.Increment(ref _staticIncrement);
+
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), _machinePidReverse);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(_pid24 | (inc & 0x00ffffff)));
+
+        return id;
+    }
 
     public static Id New() => New(GetTimestamp());
 
@@ -585,16 +597,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     /// https://www.mongodb.com/docs/manual/reference/method/ObjectId/
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Id NewObjectId(uint timestamp)
-    {
-        uint inc = (uint)Interlocked.Increment(ref _staticIncrement) & 0x00ffffff;
-
-        Unsafe.SkipInit(out Id id);
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), BinaryPrimitives.ReverseEndianness(_random40 | inc));
-
-        return id;
-    }
+    public static Id NewObjectId(uint timestamp) => NewCore(timestamp, _random40);
 
     public static Id NewObjectId() => NewObjectId(GetTimestamp());
 
@@ -608,14 +611,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     #region Private Methods
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Id NewCore(uint timestamp, uint machine0, uint pid24)
+    private static Id NewCore(uint timestamp, ulong machine40)
     {
-        uint inc = (uint)Interlocked.Increment(ref _staticIncrement);
+        uint inc = (uint)Interlocked.Increment(ref _staticIncrement) & 0x00ffffff;
 
         Unsafe.SkipInit(out Id id);
         Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), machine0);
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(pid24 | (inc & 0x00ffffff)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), BinaryPrimitives.ReverseEndianness(machine40 | inc));
 
         return id;
     }
