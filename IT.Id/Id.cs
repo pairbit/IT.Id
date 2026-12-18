@@ -39,8 +39,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     private static readonly uint _pid24;
     private static readonly uint _machinePidReverse;
-    private static readonly uint _random24;
-    private static readonly uint _random8Reverse;
+    private static readonly ulong _random40;
     internal static int _staticIncrement;
 
     private static readonly ulong _rawCurrentRandom;
@@ -94,9 +93,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         var seed = (int)DateTime.UtcNow.Ticks ^ (0x00ffffff & machineName.GetHashCode()) ^ pid;
 
         var random = CalculateRandomValue(seed);
-        _random8Reverse = BinaryPrimitives.ReverseEndianness((uint)(random >> 8));
-        _random24 = (uint)(random << 24);
         CurrentRandom = random;
+        _random40 = random << 24;
         _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(random << 24) : (random << 24);
 
         _staticIncrement =
@@ -587,7 +585,16 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     /// https://www.mongodb.com/docs/manual/reference/method/ObjectId/
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Id NewObjectId(uint timestamp) => NewCore(timestamp, _random8Reverse, _random24);
+    public static Id NewObjectId(uint timestamp)
+    {
+        uint inc = (uint)Interlocked.Increment(ref _staticIncrement) & 0x00ffffff;
+
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), BinaryPrimitives.ReverseEndianness(_random40 | inc));
+
+        return id;
+    }
 
     public static Id NewObjectId() => NewObjectId(GetTimestamp());
 
