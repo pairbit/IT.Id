@@ -37,23 +37,21 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static readonly DateTime _unixEpoch = new(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly long _unixEpochTicks = _unixEpoch.Ticks;
 
-    private static readonly uint _pid24;
-    private static readonly uint _machinePidReverse;
     private static readonly ulong _machinePid40;
     private static readonly ulong _random40;
-    internal static int _staticIncrement;
-
     private static readonly ulong _rawCurrentRandom;
     private static readonly uint _rawCurrentMachine;
+    internal static int _staticIncrement;
     private static readonly ushort _rawCurrentPid;
 
-    public static readonly ulong CurrentRandom;
+    public static readonly ushort CurrentPid;
 
     /// <summary>
     /// First 3 bytes of machine name hash
     /// </summary>
     public static readonly uint CurrentMachine;
-    public static readonly ushort CurrentPid;
+
+    public static readonly ulong CurrentRandom;
 
     public static readonly Id Empty = default;
     public static readonly Id Min = new(0, 0, 0);
@@ -81,21 +79,21 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     {
         string machineName = Environment.MachineName;
         uint machine = XXH24(machineName);
+        CurrentMachine = machine;
+
         ushort pid = GetPid();
-        int machinePid = ((int)machine << 8) | ((pid >> 8) & 0xff);
+        CurrentPid = pid;
 
         _machinePid40 = ((ulong)machine << 40) | ((ulong)pid << 24);
-        _machinePidReverse = (uint)BinaryPrimitives.ReverseEndianness(machinePid);
-        _pid24 = (uint)(pid << 24);
-        CurrentMachine = machine;
+
         _rawCurrentMachine = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(machine << 8) : (machine << 8);
-        CurrentPid = pid;
         _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
         var seed = (int)DateTime.UtcNow.Ticks ^ (0x00ffffff & machineName.GetHashCode()) ^ pid;
 
         var random = CalculateRandomValue(seed);
         CurrentRandom = random;
+
         _random40 = random << 24;
         _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(random << 24) : (random << 24);
 
@@ -577,17 +575,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     //internal static partial long GetSystemTimeAsTicks();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Id New(uint timestamp)
-    {
-        uint inc = (uint)Interlocked.Increment(ref _staticIncrement);
-
-        Unsafe.SkipInit(out Id id);
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), _machinePidReverse);
-        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(_pid24 | (inc & 0x00ffffff)));
-
-        return id;
-    }
+    public static Id New(uint timestamp) => NewCore(timestamp, _machinePid40);
 
     public static Id New() => New(GetTimestamp());
 
