@@ -86,6 +86,8 @@ public class IdTest
     [Test]
     public void NewTest()
     {
+        Id._staticIncrement = 16_777_214;
+
         var id = Id.New();
         for (int i = 1; i < 1000; i++)
         {
@@ -94,11 +96,15 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.True);
             Assert.That(id.IsCurrentPid, Is.True);
             Assert.That(id.IsCurrentRandom, Is.False);
+
+            Assert.That(id.Machine, Is.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.Not.EqualTo(Id.CurrentRandom));
         }
 
         id = Id.NewObjectId();
@@ -109,11 +115,15 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.False);
             Assert.That(id.IsCurrentPid, Is.False);
             Assert.That(id.IsCurrentRandom, Is.True);
+
+            Assert.That(id.Machine, Is.Not.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.Not.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.EqualTo(Id.CurrentRandom));
         }
     }
 
@@ -133,6 +143,8 @@ public class IdTest
     [Test]
     public void NextTest()
     {
+        Id._staticIncrement = 16_777_214;
+
         var id = Id.New();
         for (int i = 1; i < 1000; i++)
         {
@@ -141,11 +153,15 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.True);
             Assert.That(id.IsCurrentPid, Is.True);
             Assert.That(id.IsCurrentRandom, Is.False);
+
+            Assert.That(id.Machine, Is.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.Not.EqualTo(Id.CurrentRandom));
         }
 
         id = Id.NewObjectId();
@@ -156,11 +172,63 @@ public class IdTest
             Assert.That(id.Random, Is.EqualTo(nextId.Random));
             Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
             Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
-            Assert.That(unchecked(id.Increment + i), Is.EqualTo(nextId.Increment));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
 
             Assert.That(id.IsCurrentMachine, Is.False);
             Assert.That(id.IsCurrentPid, Is.False);
             Assert.That(id.IsCurrentRandom, Is.True);
+
+            Assert.That(id.Machine, Is.Not.EqualTo(Id.CurrentMachine));
+            Assert.That(id.Pid, Is.Not.EqualTo(Id.CurrentPid));
+            Assert.That(id.Random, Is.EqualTo(Id.CurrentRandom));
+        }
+    }
+
+    [Test]
+    public void NextLocalTest()
+    {
+        Id._staticIncrement = 16_777_214;
+
+        var id = Id.NewObjectId();
+        var inc = id.Increment;
+        var xxh64_start = id.XXH64_Start();
+        uint i = 0;
+        var nextId = id.Next();
+        var indexes = new int[9];
+        var indexesCount = (ulong)indexes.Length;
+        do
+        {
+            var xxh64 = nextId.XXH64();
+            var index = (int)(xxh64 % indexesCount);
+            indexes[index]++;
+
+            i++;
+            Assert.That(id.XXH64_End(xxh64_start, ++inc), Is.EqualTo(xxh64));
+            Assert.That(id.SetIncrement(inc), Is.EqualTo(nextId));
+
+            Assert.That(id.Timestamp, Is.EqualTo(nextId.Timestamp));
+            Assert.That(id.Random, Is.EqualTo(nextId.Random));
+            Assert.That(id.Machine, Is.EqualTo(nextId.Machine));
+            Assert.That(id.Pid, Is.EqualTo(nextId.Pid));
+            Assert.That((id.Increment + i) & 0x00ffffff, Is.EqualTo(nextId.Increment));
+
+            if (nextId.Increment == id.Increment)
+            {
+                Assert.That(id, Is.EqualTo(nextId));
+                break;
+            }
+
+            Id.NewObjectId();
+            nextId = nextId.Next();
+
+            if (i > 1000) break;
+        } while (true);
+
+        Console.WriteLine($"Next: {i}");
+
+        for (i = 0; i < indexes.Length; i++)
+        {
+            Console.WriteLine($"{i} = {indexes[i]}");
         }
     }
 
@@ -329,7 +397,7 @@ public class IdTest
         {
             id = Id.New();
 
-            Assert.That(id.TryWrite(raw), Is.True); ;
+            Assert.That(id.TryWrite(raw), Is.True);
 
             var xxh32 = id.XXH32();
             var xxh64 = id.XXH64();
@@ -339,6 +407,8 @@ public class IdTest
 
             Assert.That(XxHash32.HashToUInt32(raw), Is.EqualTo(xxh32));
             Assert.That(XxHash64.HashToUInt64(raw), Is.EqualTo(xxh64));
+
+            Assert.That(id.XXH64_End(id.XXH64_Start()), Is.EqualTo(xxh64));
 
             raw.Clear();
         }

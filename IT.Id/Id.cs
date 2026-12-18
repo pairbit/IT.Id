@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -42,12 +43,18 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     private static readonly uint _random8Reverse;
     internal static int _staticIncrement;
 
+    private static readonly ulong _rawCurrentRandom;
+    private static readonly uint _rawCurrentMachine;
+    private static readonly ushort _rawCurrentPid;
+
+    public static readonly ulong CurrentRandom;
+
     /// <summary>
     /// First 3 bytes of machine name hash
     /// </summary>
     public static readonly uint CurrentMachine;
     public static readonly ushort CurrentPid;
-    public static readonly ulong CurrentRandom;
+
     public static readonly Id Empty = default;
     public static readonly Id Min = new(0, 0, 0);
     public static readonly Id Max = new(uint.MaxValue, uint.MaxValue, uint.MaxValue);
@@ -72,26 +79,38 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     static Id()
     {
-        uint machine = XXH24(Environment.MachineName);
+        string machineName = Environment.MachineName;
+        uint machine = XXH24(machineName);
         ushort pid = GetPid();
         int machinePid = ((int)machine << 8) | ((pid >> 8) & 0xff);
 
         _machinePidReverse = BinaryPrimitives.ReverseEndianness(machinePid);
         _pid24 = (uint)(pid << 24);
         CurrentMachine = machine;
+        _rawCurrentMachine = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(machine << 8) : (machine << 8);
         CurrentPid = pid;
+        _rawCurrentPid = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(pid) : pid;
 
-        var seed = GetSeed();
+        var seed = (int)DateTime.UtcNow.Ticks ^ (0x00ffffff & machineName.GetHashCode()) ^ pid;
+
         var random = CalculateRandomValue(seed);
         _random8Reverse = BinaryPrimitives.ReverseEndianness((uint)(random >> 8));
         _random24 = (uint)(random << 24);
         CurrentRandom = random;
+        _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(random << 24) : (random << 24);
 
-        _staticIncrement = new Random().Next();
+        _staticIncrement =
+#if NET
+            System.Random.Shared
+#else
+            new Random()
+#endif
+            .Next();
     }
 
     #region Ctors
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length != 12) ThrowArgumentException();
@@ -100,6 +119,9 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
         //https://github.com/dotnet/runtime/pull/78446
         [StackTraceHidden]
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
         static void ThrowArgumentException() => throw new ArgumentException("The byte array must be 12 bytes long.", nameof(bytes));
     }
 
@@ -108,66 +130,64 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     {
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, uint machine, ushort pid, uint increment)
     {
-        if ((machine & 0xff000000) != 0) throw new ArgumentOutOfRangeException(nameof(machine), "The machine value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        if (((machine | increment) & 0xff000000) != 0)
+            ThrowOutOfRange(machine);
 
-        if ((increment & 0xff000000) != 0) throw new ArgumentOutOfRangeException(nameof(increment), "The increment value must be between 0 and 16777215 (it must fit in 3 bytes).");
-
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(((ulong)machine << 40) | ((ulong)pid << 24) | increment));
 
-        //_timestamp0 = (byte)(timestamp >> 24);
-        //_timestamp1 = (byte)(timestamp >> 16);
-        //_timestamp2 = (byte)(timestamp >> 8);
-        //_timestamp3 = (byte)timestamp;
-
-        _machine0 = (byte)(machine >> 16);
-        _machine1 = (byte)(machine >> 8);
-        _machine2 = (byte)machine;
-
-        _pid0 = (byte)(pid >> 8);
-        _pid1 = (byte)pid;
-
-        _increment0 = (byte)(increment >> 16);
-        _increment1 = (byte)(increment >> 8);
-        _increment2 = (byte)increment;
-
-        //Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((machine << 8) | ((pid >> 8) & 0xff)));
-        //Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness((pid << 24) | increment));
+        [StackTraceHidden]
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
+        static void ThrowOutOfRange(uint machine)
+        {
+            throw new ArgumentOutOfRangeException((machine & 0xff000000) != 0 ? nameof(machine) : nameof(increment), "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, ulong random, uint increment)
     {
-        if (random > 0xffffffffff) throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
+        if (((random >> 40) | (increment >> 24)) != 0)
+            ThrowOutOfRange(random);
 
-        if (increment > 0xffffff) throw new ArgumentOutOfRangeException(nameof(increment), "The increment value must be between 0 and 16777215 (it must fit in 3 bytes).");
-
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
-        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((uint)(random >> 8)));
-        Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness((uint)(random << 24) | increment));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness((random << 24) | increment));
+
+        [StackTraceHidden]
+#if NET || NETSTANDARD2_1_OR_GREATER
+        [DoesNotReturn]
+#endif
+        static void ThrowOutOfRange(ulong random)
+        {
+            if (random > 0xffffffffff)
+                throw new ArgumentOutOfRangeException(nameof(random), "The random value must be between 0 and 1099511627775 (it must fit in 5 bytes).");
+
+            throw new ArgumentOutOfRangeException(nameof(increment), "The value must be between 0 and 16777215 (it must fit in 3 bytes).");
+        }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Id(uint timestamp, uint machinePid, uint pidIncrement)
     {
-        //_timestamp0 = (byte)(timestamp >> 24);
-        //_timestamp1 = (byte)(timestamp >> 16);
-        //_timestamp2 = (byte)(timestamp >> 8);
-        //_timestamp3 = (byte)timestamp;
-
-        //_machine0 = (byte)(machinePid >> 24);
-        //_machine1 = (byte)(machinePid >> 16);
-        //_machine2 = (byte)(machinePid >> 8);
-
-        //_pid0 = (byte)machinePid;
-        //_pid1 = (byte)(pidIncrement >> 24);
-
-        //_increment0 = (byte)(pidIncrement >> 16);
-        //_increment1 = (byte)(pidIncrement >> 8);
-        //_increment2 = (byte)pidIncrement;
-
+        Unsafe.SkipInit(out this);
         Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
         Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(machinePid));
         Unsafe.WriteUnaligned(ref _pid1, BinaryPrimitives.ReverseEndianness(pidIncrement));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Id(uint timestamp, ulong randomIncrement)
+    {
+        Unsafe.SkipInit(out this);
+        Unsafe.WriteUnaligned(ref _timestamp0, BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref _machine0, BinaryPrimitives.ReverseEndianness(randomIncrement));
     }
 
     #endregion Ctors
@@ -182,33 +202,95 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
 #endif
 
-    public uint Timestamp => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
+    public uint Timestamp
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _timestamp0)));
+    }
 
-    //internal Int32 Timestamp3 => _timestamp0 << 24 | _timestamp1 << 16 | _timestamp2 << 8 | _timestamp3;
+    public ulong Random
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0))) >> 24;
+    }
 
-    public ulong Random => ((ulong)BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) << 8) | _pid1;
+    public bool IsCurrentRandom
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            ulong raw = Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _machine0));
+            ulong mask = BitConverter.IsLittleEndian ? 0x000000FFFFFFFFFFul : 0xFFFFFFFFFF000000ul;
+            return (raw & mask) == _rawCurrentRandom;
+        }
+    }
 
-    public bool IsCurrentRandom => Random == CurrentRandom;
+    public uint Machine
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) >> 8;
+    }
 
-    //internal Int32 Machine3 => (_machine0 << 16 | _machine1 << 8 | _machine2) & 0xffffff;
+    public bool IsCurrentMachine
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            uint raw = Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0));
+            uint mask = BitConverter.IsLittleEndian ? 0x00FFFFFFu : 0xFFFFFF00u;
+            return (raw & mask) == _rawCurrentMachine;
+        }
+    }
 
-    public uint Machine => (BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _machine0))) >> 8) & 0xffffff;
+    public ushort Pid
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)));
+    }
 
-    public bool IsCurrentMachine => Machine == CurrentMachine;
+    public bool IsCurrentPid
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)) == _rawCurrentPid;
+    }
 
-    public ushort Pid => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ushort>(ref Unsafe.AsRef(in _pid0)));
-
-    public bool IsCurrentPid => Pid == CurrentPid;
-
-    //internal Int16 Pid3 => (short)(_pid0 << 8 | _pid1);
-
-    public uint Increment => (BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _increment0))) >> 8) & 0xffffff;
-
-    //internal Int32 Increment3 => (_increment0 << 16 | _increment1 << 8 | _increment2) & 0xffffff;
+    public uint Increment
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1))) & 0x00FFFFFFu;
+    }
 
     public DateTimeOffset Created => _unixEpoch.AddSeconds(Timestamp);
 
     #endregion Props
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Id Next()
+    {
+        uint tail = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1)));
+        uint nextTail = (tail & 0xFF000000u) | ((tail + 1) & 0x00FFFFFFu);
+
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(nextTail));
+
+        return id;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Id SetIncrement(uint increment)
+    {
+        uint rawTail = Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in _pid1));
+        uint nextRawTail = BitConverter.IsLittleEndian
+            ? (rawTail & 0x000000FFu) | (BinaryPrimitives.ReverseEndianness(increment) & 0xFFFFFF00u)
+            : (rawTail & 0xFF000000u) | (increment & 0x00FFFFFFu);
+
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in _timestamp0)));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), nextRawTail);
+
+        return id;
+    }
 
     public byte[] ToByteArray()
     {
@@ -219,7 +301,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return bytes;
     }
 
-    public Boolean TryWrite(Span<byte> bytes)
+    public bool TryWrite(Span<byte> bytes)
     {
         if (bytes.Length < 12) return false;
 
@@ -228,50 +310,21 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         return true;
     }
 
-    public Int32 CompareTo(Id id)
-    {
-        if (_timestamp0 != id._timestamp0) return _timestamp0 < id._timestamp0 ? -1 : 1;
-        if (_timestamp1 != id._timestamp1) return _timestamp1 < id._timestamp1 ? -1 : 1;
-        if (_timestamp2 != id._timestamp2) return _timestamp2 < id._timestamp2 ? -1 : 1;
-        if (_timestamp3 != id._timestamp3) return _timestamp3 < id._timestamp3 ? -1 : 1;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int CompareTo(Id id) => CompareCore(in this, in id);
 
-        if (_machine0 != id._machine0) return _machine0 < id._machine0 ? -1 : 1;
-        if (_machine1 != id._machine1) return _machine1 < id._machine1 ? -1 : 1;
-        if (_machine2 != id._machine2) return _machine2 < id._machine2 ? -1 : 1;
-
-        if (_pid0 != id._pid0) return _pid0 < id._pid0 ? -1 : 1;
-        if (_pid1 != id._pid1) return _pid1 < id._pid1 ? -1 : 1;
-
-        if (_increment0 != id._increment0) return _increment0 < id._increment0 ? -1 : 1;
-        if (_increment1 != id._increment1) return _increment1 < id._increment1 ? -1 : 1;
-        if (_increment2 != id._increment2) return _increment2 < id._increment2 ? -1 : 1;
-
-        return 0;
-    }
-
-    public Boolean Equals(Id id)
-    {
-        ref int l = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in _timestamp0));
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in id._timestamp0));
-
-        return l == r && Unsafe.Add(ref l, 1) == Unsafe.Add(ref r, 1) && Unsafe.Add(ref l, 2) == Unsafe.Add(ref r, 2);
-    }
-
-    //internal Boolean Equals4(Id id)
-    //{
-    //    ref byte bl = ref Unsafe.AsRef(in _timestamp0);
-    //    ref byte br = ref Unsafe.AsRef(in id._timestamp0);
-
-    //    return Unsafe.As<byte, long>(ref bl) == Unsafe.As<byte, long>(ref br) &&
-    //           Unsafe.As<byte, int>(ref Unsafe.Add(ref bl, 8)) == Unsafe.As<byte, int>(ref Unsafe.Add(ref br, 8));
-    //}
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool Equals(Id id) => EqualsCore(in this, in id);
 
     public override bool Equals(object? obj) => obj is Id id && EqualsCore(in this, in id);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override int GetHashCode()
     {
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in _timestamp0));
-        return r ^ Unsafe.Add(ref r, 1) ^ Unsafe.Add(ref r, 2);
+        ref byte p = ref Unsafe.AsRef(in _timestamp0);
+        uint a = Unsafe.ReadUnaligned<uint>(ref p);
+        ulong b = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref p, 4));
+        return HashCode.Combine(a, b);
     }
 
     #region ToString
@@ -493,17 +546,23 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 
     #region Operators
 
-    public static Boolean operator <(Id left, Id right) => left.CompareTo(right) < 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator <(Id left, Id right) => CompareCore(in left, in right) < 0;
 
-    public static Boolean operator <=(Id left, Id right) => left.CompareTo(right) <= 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator <=(Id left, Id right) => CompareCore(in left, in right) <= 0;
 
-    public static Boolean operator ==(Id left, Id right) => EqualsCore(in left, in right);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator ==(Id left, Id right) => EqualsCore(in left, in right);
 
-    public static Boolean operator !=(Id left, Id right) => !EqualsCore(in left, in right);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator !=(Id left, Id right) => !EqualsCore(in left, in right);
 
-    public static Boolean operator >=(Id left, Id right) => left.CompareTo(right) >= 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator >=(Id left, Id right) => CompareCore(in left, in right) >= 0;
 
-    public static Boolean operator >(Id left, Id right) => left.CompareTo(right) > 0;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool operator >(Id left, Id right) => CompareCore(in left, in right) > 0;
 
     #endregion Operators
 
@@ -517,17 +576,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     //[LibraryImport("libSystem.Native", EntryPoint = "SystemNative_GetSystemTimeAsTicks")]
     //internal static partial long GetSystemTimeAsTicks();
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Id New(uint timestamp)
     {
-        Id id = default;
-
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
-
-        Unsafe.WriteUnaligned(ref b, BinaryPrimitives.ReverseEndianness(timestamp));
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 4), _machinePidReverse);
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_pid24 | UInc()));
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), _machinePidReverse);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(_pid24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
 
         return id;
     }
@@ -539,17 +594,13 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     /// <summary>
     /// https://www.mongodb.com/docs/manual/reference/method/ObjectId/
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Id NewObjectId(uint timestamp)
     {
-        Id id = default;
-
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
-
-        Unsafe.WriteUnaligned(ref b, BinaryPrimitives.ReverseEndianness(timestamp));
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 4), _random8Reverse);
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 8), BinaryPrimitives.ReverseEndianness(_random24 | UInc()));
+        Unsafe.SkipInit(out Id id);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._timestamp0), BinaryPrimitives.ReverseEndianness(timestamp));
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._machine0), _random8Reverse);
+        Unsafe.WriteUnaligned(ref Unsafe.AsRef(in id._pid1), BinaryPrimitives.ReverseEndianness(_random24 | (uint)(Interlocked.Increment(ref _staticIncrement) & 0x00ffffff)));
 
         return id;
     }
@@ -559,17 +610,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     public static Id NewObjectId(DateTime timestamp) => NewObjectId(GetTimestampFromDateTime(timestamp));
 
     public static Id Next(Id id)
-    {
-        ref var b = ref Unsafe.As<Id, byte>(ref id);
-
-        var inc = Inc();
-
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 9), (byte)(inc >> 16));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 10), (byte)(inc >> 8));
-        Unsafe.WriteUnaligned(ref Unsafe.Add(ref b, 11), (byte)inc);
-
-        return id;
-    }
+        => id.SetIncrement((uint)Interlocked.Increment(ref _staticIncrement));
 
     #endregion New
 
@@ -578,10 +619,29 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool EqualsCore(in Id left, in Id right)
     {
-        ref int l = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in left._timestamp0));
-        ref int r = ref Unsafe.As<byte, int>(ref Unsafe.AsRef(in right._timestamp0));
+        ref byte l = ref Unsafe.AsRef(in left._timestamp0);
+        ref byte r = ref Unsafe.AsRef(in right._timestamp0);
 
-        return l == r && Unsafe.Add(ref l, 1) == Unsafe.Add(ref r, 1) && Unsafe.Add(ref l, 2) == Unsafe.Add(ref r, 2);
+        uint diffHigh = Unsafe.ReadUnaligned<uint>(ref l) ^ Unsafe.ReadUnaligned<uint>(ref r);
+        ulong diffLow = Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref l, 4)) ^ Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref r, 4));
+
+        return (diffHigh | diffLow) == 0;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int CompareCore(in Id left, in Id right)
+    {
+        uint a = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in left._timestamp0)));
+        uint b = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<uint>(ref Unsafe.AsRef(in right._timestamp0)));
+        if (a != b)
+            return a < b ? -1 : 1;
+
+        ulong c = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in left._machine0)));
+        ulong d = BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.AsRef(in right._machine0)));
+        if (c != d)
+            return c < d ? -1 : 1;
+
+        return 0;
     }
 
     private static ulong CalculateRandomValue(int seed)
@@ -592,8 +652,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         var combined = (ulong)(uint)high << 32 | (uint)low;
         return combined & 0xffffffffff; // low order 5 bytes
     }
-
-    private static int GetSeed() => (int)DateTime.UtcNow.Ticks ^ GetMachineHash() ^ GetPid();
 
     /// <summary>
     /// Gets the current process id.  This method exists because of how CAS operates on the call stack, checking
@@ -610,13 +668,6 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
 #endif
     }
 
-    private static int GetMachineHash()
-    {
-        // use instead of Dns.HostName so it will work offline
-        var machineName = Environment.MachineName;
-        return 0x00ffffff & machineName.GetHashCode(); // use first 3 bytes of hash
-    }
-
     private static uint XXH24(string machineName)
     {
         var bytes = Encoding.UTF8.GetBytes(machineName);
@@ -627,17 +678,8 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint GetTimestamp()
     {
+        //TODO: (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return (uint)(long)Math.Floor((double)(DateTime.UtcNow.Ticks - _unixEpochTicks) / TimeSpan.TicksPerSecond);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint UInc() => (uint)Inc();
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Inc()
-    {
-        // only use low order 3 bytes
-        return Interlocked.Add(ref _staticIncrement, 1) & 0x00ffffff;
     }
 
     private static ushort GetPid()
