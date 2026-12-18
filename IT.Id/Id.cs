@@ -95,7 +95,7 @@ public readonly partial struct Id : IComparable<Id>, IEquatable<Id>, IFormattabl
         CurrentRandom = random;
 
         _random40 = random << 24;
-        _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(random << 24) : (random << 24);
+        _rawCurrentRandom = BitConverter.IsLittleEndian ? BinaryPrimitives.ReverseEndianness(_random40) : _random40;
 
         _staticIncrement =
 #if NET
